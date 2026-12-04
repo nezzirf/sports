@@ -897,7 +897,7 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
                             <h2 class="text-2xl font-black font-sport text-cyan-400 tracking-widest uppercase flex items-center gap-2">
                                 <i class="fa-solid fa-shirt"></i> Boutique d'Équipements (+5 OVR)
                             </h2>
-                            <p class="text-xs text-slate-400 mt-0.5">Un exemplaire équipe un athlète (3 000 SP) : rachète-en un pour équiper un autre athlète. Un athlète porte jusqu'à 2 équipements de son sport.</p>
+                            <p class="text-xs text-slate-400 mt-0.5">Un exemplaire équipe un athlète (3 000 SP) et y reste définitivement : rachète-en un pour équiper un autre athlète. Un athlète porte jusqu'à 2 équipements de son sport.</p>
                         </div>
                     </div>
                     <div id="equipment-shop-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
@@ -1855,8 +1855,10 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
             if (!eqOwnedCount(eqId)) return;
             if (!userState.athleteEquipments[athleteId]) userState.athleteEquipments[athleteId] = [];
             if (userState.athleteEquipments[athleteId].includes(eqId)) return;
-            if (eqUsedCount(eqId) >= eqOwnedCount(eqId)) { showToast(`Tous tes exemplaires de « ${equipment.name} » sont utilisés : retire-le d'un autre athlète ou achète-en un autre.`, "warning"); return; }
-            if (userState.athleteEquipments[athleteId].length >= 2) userState.athleteEquipments[athleteId].shift();
+            if (eqUsedCount(eqId) >= eqOwnedCount(eqId)) { showToast(`Tous tes exemplaires de « ${equipment.name} » sont utilisés : achète-en un autre.`, "warning"); return; }
+            // Un équipement posé reste définitivement sur l'athlète : 2 au maximum, sans remplacement.
+            if (userState.athleteEquipments[athleteId].length >= 2) { showToast(`${athlete.name} porte déjà 2 équipements.`, "warning"); return; }
+            if (!confirm(`Équiper « ${equipment.name} » à ${athlete.name} ?\nL'équipement restera définitivement sur cette carte.`)) return;
             userState.athleteEquipments[athleteId].push(eqId);
             saveUser(); playSparkleSound();
             showToast(`${equipment.name} équipé à ${athlete.name} !`, "success");
@@ -1864,6 +1866,7 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
         }
 
         function unequipItemFromAthlete(athleteId, eqId) {
+            return; // les équipements posés sont définitifs
             if (userState.athleteEquipments[athleteId]) {
                 userState.athleteEquipments[athleteId] = userState.athleteEquipments[athleteId].filter(id => id !== eqId);
                 saveUser(); showToast("Équipement retiré.", "info");
@@ -2059,13 +2062,13 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
                     eqHtml += `<div class="space-y-1.5">`;
                     eqList.forEach(eqId => {
                         const eq = equipmentDefinitions.find(e => e.id === eqId);
-                        if (eq) eqHtml += `<div class="flex items-center justify-between bg-slate-950 p-2 rounded-xl border border-cyan-500/30 text-xs"><span class="text-white font-bold"><span class="eq-mini">${eqSvg(eq.id)}</span> ${eq.name} (+${eq.bonus} OVR)</span><button onclick="unequipItemFromAthlete('${athlete.id}', '${eq.id}')" class="px-2 py-1 bg-rose-500/20 text-rose-300 font-bold text-[10px] rounded-lg">Retirer</button></div>`;
+                        if (eq) eqHtml += `<div class="flex items-center justify-between bg-slate-950 p-2 rounded-xl border border-cyan-500/30 text-xs"><span class="text-white font-bold"><span class="eq-mini">${eqSvg(eq.id)}</span> ${eq.name} (+${eq.bonus} OVR)</span><span class="text-[10px] text-cyan-300 font-bold"><i class="fa-solid fa-lock"></i> Définitif</span></div>`;
                     });
                     eqHtml += `</div>`;
                 } else { eqHtml += `<p class="text-[11px] text-slate-500 italic">Aucun équipement actif.</p>`; }
 
-                if (availableForSport.length > 0) {
-                    eqHtml += `<div class="text-[11px] text-slate-400 font-sport uppercase mt-2">Disponibles :</div><div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">`;
+                if (availableForSport.length > 0 && eqList.length < 2) {
+                    eqHtml += `<div class="text-[11px] text-slate-400 font-sport uppercase mt-2">Disponibles (définitif une fois équipé) :</div><div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">`;
                     availableForSport.forEach(eq => {
                         if (!eqList.includes(eq.id) && eqUsedCount(eq.id) >= eqOwnedCount(eq.id)) {
                             eqHtml += `<div class="flex items-center justify-between bg-slate-950 p-2 rounded-xl border border-slate-800 text-xs opacity-70"><span class="text-white font-bold"><span class="eq-mini">${eqSvg(eq.id)}</span> ${eq.name}</span><span class="text-[10px] text-slate-400">Tous utilisés · achète-en un autre</span></div>`;
@@ -2218,8 +2221,8 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
                     const ra = a.rarityId === R_RETIRED, rb = b.rarityId === R_RETIRED;
                     if (ra !== rb) return ra ? 1 : -1; // les cartes « Retraité » toujours en fin de collection
                     if (sortOrder === 'name') return a.name.localeCompare(b.name);
-                    const scoreA = noScore(a) ? 101 : getAthleteCalculatedScore(a);
-                    const scoreB = noScore(b) ? 101 : getAthleteCalculatedScore(b);
+                    const scoreA = noScore(a) ? 0 : getAthleteCalculatedScore(a);
+                    const scoreB = noScore(b) ? 0 : getAthleteCalculatedScore(b);
                     if (sortOrder === 'asc') return (scoreA !== scoreB) ? scoreA - scoreB : a.rarityId - b.rarityId;
                     return (scoreA !== scoreB) ? scoreB - scoreA : b.rarityId - a.rarityId;
                 });
@@ -2361,8 +2364,8 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
 
             owned.sort((a, b) => {
                 if (sortOrder === 'name') return a.name.localeCompare(b.name);
-                const scoreA = noScore(a) ? 101 : getAthleteCalculatedScore(a);
-                const scoreB = noScore(b) ? 101 : getAthleteCalculatedScore(b);
+                const scoreA = noScore(a) ? 0 : getAthleteCalculatedScore(a);
+                const scoreB = noScore(b) ? 0 : getAthleteCalculatedScore(b);
                 if (sortOrder === 'asc') return (scoreA !== scoreB) ? scoreA - scoreB : a.rarityId - b.rarityId;
                 return (scoreA !== scoreB) ? scoreB - scoreA : b.rarityId - a.rarityId;
             });
