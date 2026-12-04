@@ -2161,7 +2161,9 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
             const box = document.getElementById('dupes-container'), sum = document.getElementById('dupes-summary'); if (!box || !sum) return;
             if (reset) dupesLimit = 24;
             const num = a => { const v = getAthleteCalculatedScore(a); return typeof v === 'number' ? v : 101; };
-            dupesList = dupesSource().sort((a, b) => b.rarityId - a.rarityId || num(b) - num(a) || a.name.localeCompare(b.name));
+            // Vintage puis Retraités en fin de liste, comme la rareté la plus basse
+            const rank = a => a.rarityId === R_RETIRED ? -2 : a.rarityId === R_VINTAGE ? -1 : a.rarityId;
+            dupesList = dupesSource().sort((a, b) => rank(b) - rank(a) || num(b) - num(a) || a.name.localeCompare(b.name));
             let extra = 0, safe = 0, gain = 0;
             dupesList.forEach(a => { const d = userState.collection[a.id] - 1; extra += d; if (a.rarityId < R_ULT) gain += (spRecycleValues[a.rarityId] || 1) * d; else safe += d; });
             sum.innerHTML = dupesList.length
