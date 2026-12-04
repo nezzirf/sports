@@ -1699,13 +1699,14 @@ aside .space-y-2>div{background:linear-gradient(135deg,rgba(30,41,59,.75),rgba(8
             const totalCollected = Object.keys(userState.collection).filter(id => { const c = allCardsData.find(x => x.id === id); return c && !noScore(c); }).length;
             const totalPossible = athletesData.length;
             const completionPct = Math.round((totalCollected / totalPossible) * 100);
-            let collectionValue = 0, maxRarityFound = "Aucune", maxRarityRank = -1;
+            let collectionValue = 0, maxRarityFound = "Aucune", maxRarityRank = -9;
             for (const [cardId, count] of Object.entries(userState.collection)) {
                 if (count > 0) {
                     const card = allCardsData.find(c => c.id === cardId);
                     if (card) {
                         collectionValue += (spRecycleValues[card.rarityId] || 1) * count;
-                        if (card.rarityId > maxRarityRank) { maxRarityRank = card.rarityId; maxRarityFound = card.rarity; }
+                        const rk = card.rarityId === R_RETIRED ? -3 : card.rarityId === R_VINTAGE ? -2 : card.rarityId; // Vintage et Retraité : rareté la plus basse
+                        if (rk > maxRarityRank) { maxRarityRank = rk; maxRarityFound = card.rarity; }
                     }
                 }
             }
